@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI Agency Life Simulator</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header id="top">
+  <div class="brand">AI Agency</div>
+  <div id="clock" aria-live="off"><b id="clk-time">--:--</b><span id="clk-date"></span></div>
+  <div class="speeds" id="speeds" role="group" aria-label="Simulation speed"></div>
+  <span id="dry" class="chip warn" hidden title="No Claude API calls; posts go only to the fake platform">Dry run</span>
+  <span class="spacer"></span>
+  <span id="spent" class="muted"></span>
+  <label class="switch" title="Stops all publishing immediately"><input type="checkbox" id="pause-pub"> Pause publishing</label>
+  <button id="btn-approvals" class="primary">Approvals <span class="badge" id="badge">0</span></button>
+  <button id="btn-settings">Settings</button>
+</header>
+
+<div id="notice" role="status" hidden></div>
+
+<main id="main">
+  <section id="left">
+    <div id="city-wrap"><canvas id="city" aria-label="City map: offices, homes, roads and agents"></canvas></div>
+    <div id="legend"></div>
+    <div id="agent-card" hidden></div>
+  </section>
+
+  <section id="right">
+    <div id="approvals-strip"></div>
+    <div id="project-bar">
+      <select id="project-select" aria-label="Project"></select>
+      <button id="btn-new-project">New project</button>
+      <span id="project-budget" class="muted"></span>
+    </div>
+    <form id="task-form">
+      <textarea id="task-text" rows="2" placeholder="Give the agency a task, e.g. Build a Bible web app, Research the market for Bible apps, Grow the social media page for a Bible app"></textarea>
+      <button class="primary" type="submit">Send to orchestrator</button>
+    </form>
+    <nav id="tabs" role="tablist">
+      <button data-tab="timeline" class="on">Timeline</button>
+      <button data-tab="outputs">Outputs</button>
+      <button data-tab="posts">Posts <span class="badge sm" id="badge-posts" hidden>0</span></button>
+      <button data-tab="log">Publishing log</button>
+      <button data-tab="agents">Agents</button>
+    </nav>
+    <div id="panel"></div>
+  </section>
+</main>
+
+<dialog id="modal"><div id="modal-body"></div></dialog>
+
+<script src="city.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

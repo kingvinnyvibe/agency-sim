@@ -1,0 +1,81 @@
+# Compose file for Hostinger's Docker Manager, which can't build images.
+# The app container downloads this repository's code from GitHub each time it starts,
+# so restarting the project picks up the latest code on the branch.
+#
+# Environment (set in Docker Manager, never in this file):
+#   AGENCY_PASSWORD    sign-in password, at least 10 characters (required)
+#   DOMAIN             e.g. srv123456.hstgr.cloud (required, for the HTTPS certificate)
+#   APP_REPO           owner/name of this repository (required)
+#   APP_REF            branch to run (default main)
+#   ANTHROPIC_API_KEY  Claude API key (optional: without it the app runs in dry-run mode)
+#   GITHUB_TOKEN       read-only token, only needed if the repository is private
+services:
+  app:
+    image: python:3.12-slim
+    restart: unless-stopped
+    environment:
+      PYTHONUNBUFFERED: "1"
+      PYTHONDONTWRITEBYTECODE: "1"
+      AGENCY_DATA_DIR: /data/app
+      AGENCY_SECRETS_DIR: /data/secrets
+      AGENCY_AGENTS_FILE: /data/agents.yaml
+      AGENCY_REQUIRE_PASSWORD: "1"
+      HOME: /data/home
+      AGENCY_PASSWORD: ${AGENCY_PASSWORD}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      APP_REPO: ${APP_REPO}
+      APP_REF: ${APP_REF:-main}
+      GITHUB_TOKEN: ${GITHUB_TOKEN:-}
+    volumes:
+      - agency-data:/data
+    command:
+      - sh
+      - -c
+      - |
+        set -e
+        rm -rf /srv/app /tmp/code.tgz
+        mkdir -p /srv/app
+        cd /srv/app
+        python -c "
+        import os, urllib.request
+        repo = os.environ['APP_REPO']
+        ref = os.environ.get('APP_REF') or 'main'
+        token = os.environ.get('GITHUB_TOKEN')
+        if token:
+            req = urllib.request.Request('https://api.github.com/repos/%s/tarball/%s' % (repo, ref),
+                headers={'Authorization': 'Bearer ' + token, 'Accept': 'application/vnd.github+json'})
+        else:
+            req = urllib.request.Request('https://codeload.github.com/%s/tar.gz/refs/heads/%s' % (repo, ref))
+        open('/tmp/code.tgz', 'wb').write(urllib.request.urlopen(req, timeout=120).read())
+        print('Downloaded', repo, ref)
+        "
+        tar xzf /tmp/code.tgz --strip-components=1
+        pip install --no-cache-dir -q --root-user-action=ignore -r requirements.txt
+        mkdir -p /data/home
+        chown -R 1000:1000 /data
+        exec setpriv --reuid=1000 --regid=1000 --clear-groups python -m uvicorn app.main:app --host 0.0.0.0 --port 8000 --proxy-headers --forwarded-allow-ips '*'
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      DOMAIN: ${DOMAIN}
+    configs:
+      - source: caddyfile
+        target: /etc/caddy/Caddyfile
+    volumes:
+      - caddy-data:/data
+    depends_on:
+      - app
+configs:
+  caddyfile:
+    content: |
+      {$$DOMAIN} {
+      	encode gzip
+      	reverse_proxy app:8000
+      }
+volumes:
+  agency-data:
+  caddy-data:
